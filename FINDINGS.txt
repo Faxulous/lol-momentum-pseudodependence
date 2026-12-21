@@ -1,0 +1,189 @@
+FINDINGS  -  are maps in a professional LoL best-of series independent and identically distributed?
+======================================================================================================================
+Written by src/findings.py from out/results.json; no number is typed by hand.
+DATA: data/oe_games.parquet (Oracle's Elixir match records); last game in file 2026-11-29 19:59:20; cutoff 2026-11-15; last game used 2026-11-15 17:16:39.
+Last Worlds 2026 series in the data: Gen.G v Bilibili Gaming, 3-1, 2026-11-14 19:53:13.
+Momentum is in log-odds: b > 0 means the winner of the previous map is more likely to win the next one against an equal opponent, sides apart; in
+brackets its win probability. 'team se' = sandwich standard error allowing two series that share a team to be correlated. Intervals are 95 %.
+
+1. SAMPLE
+----------------------------------------------------------------------------------------------------------------------
+Source: Oracle's Elixir match file, 83,672 game records, 83,520 after dropping 45 without teams/winner, 82 duplicates and 25 in series starting after the cutoff; 2019-01-12 to 2026-11-15; 111 competitions.
+Rules: seasons 2019-2026 (calendar years; series starting on or before the cutoff); ALL competitions in the file; series = chain of games of one pairing
+in one competition, uninterrupted by other opponents, provider game numbers 1, 2, 3, ...; formats Bo3 and Bo5 (2-1 => Bo3, three wins => Bo5; a split counts as Bo3
+only if its 2-1 results outnumber its 1-1 results, else only its Bo5 series are kept: 29 best-of-two splits in 13 competitions); Elo (K=24, 25 % yearly shrink) from all prior games in the file.
+   all reconstructed series (incl. single games)                           49,681 series  83,520 games
+   dropped: game numbers missing or not running from 1                        408 series     582 games
+   dropped: single games (best-of-one)                                     29,694 series  29,694 games
+   dropped: impossible scoreline                                                3 series      13 games
+   dropped: last map not won by the series winner                               5 series      15 games
+   dropped: more than 12 hours between consecutive games                        8 series      25 games
+   dropped: 1-1 (completed best-of-two)                                       508 series   1,016 games
+   dropped: 2-0 and 2-1 in splits where 2-1 results do not outnumber 1-1 results   1,111 series   2,288 games
+   sample: Bo3 and Bo5 series                                              17,944 series  49,887 games
+Sample: 17,944 series (13,279 Bo3, 4,665 Bo5), 49,887 maps, 31,943 transitions, 109 competitions, 1,730 teams.
+Scorelines: 2-0: 8,077, 2-1: 5,202, 3-0: 1,770, 3-1: 1,658, 3-2: 1,237.  Not sweeps (ordering test): 8,097.
+Tiers: major = LCK 2019-2026, LPL 2019-2026, LEC 2019-2026, LCS 2019-2026, LTA N 2025, LTA S 2025, LTA 2025, LCP 2025-2026, CBLOL 2026 + internationals WLDs, MSI, FST, EWC (without 37 promotion and 75 EWC-qualifier series, which are minor): 5,170 series in 13 codes; other: 12,774 series in 102 competitions.
+   major: LPL 2,228, LCK 1,566, LEC 379, LCS 248, LCP 202, WLDs 178, MSI 99, CBLOL 88, LTA N 56, LTA S 56, EWC 31, FST 26, LTA 13
+   largest other: LDL 2,103, VCS 836, LCKC 789, NACL 501, LAS 458, EM 402, UPL 356, PCS 355, PRM 279, AL 262, NLC 254, HM 240   (full list: out/tables/leagues.csv)
+Series reconstruction against the match in the game id (Chinese leagues): 4,458 of 4,460 kept series are exactly one true match (99.96 %)
+season  series (major / other)   maps   transitions  Bo5   not sweeps  repeat %   P(loser blue | lost red)  P(loser blue | lost blue)
+  2019    1,719 (  503 /  1,216)   4,624   2,905    320     787     55.7        71 %                      34 %
+  2020    1,896 (  532 /  1,364)   5,160   3,264    404     871     55.9        72 %                      34 %
+  2021    2,187 (  547 /  1,640)   6,146   3,959    585   1,012     56.3        68 %                      44 %
+  2022    1,863 (  548 /  1,315)   5,422   3,559    621     899     54.3        70 %                      47 %
+  2023    2,098 (  625 /  1,473)   6,015   3,917    652     986     55.4        72 %                      52 %
+  2024    2,137 (  642 /  1,495)   5,988   3,851    594     960     57.3        76 %                      54 %
+  2025    2,941 (  864 /  2,077)   8,126   5,185    740   1,315     56.6        82 %                      65 %
+  2026    3,103 (  909 /  2,194)   8,406   5,303    749   1,267     59.6        30 %                      37 %
+Side assignment is result-dependent before 2026 and changed in 2026 (first-selection rule): blue held first pick in 67 % of maps 2+ in 2026.
+Blue-side advantage beta by side group (season), random effects (team se) and blue's win probability between equal teams: 2019: +0.121 (0.031), 53.0 %; 2020: +0.126 (0.036), 53.1 %; 2021: +0.158 (0.028), 53.9 %; 2022: +0.121 (0.036), 53.0 %; 2023: +0.171 (0.031), 54.3 %; 2024: +0.183 (0.036), 54.6 %; 2025: +0.204 (0.026), 55.1 %; 2026: +0.084 (0.028), 52.1 %.
+Blue-side win probability between equal teams, expit(beta) from the ordering test by era: 2019-21: 53.6 %, 2022-24: 53.4 %, 2025: 54.4 %, 2026: 51.8 %.
+Fearless draft (read from the drafts): 5,955 of 6,044 series in 2025-26; 1,195 of 11,900 before.
+
+2. HYPOTHESIS 1 - INDEPENDENCE
+----------------------------------------------------------------------------------------------------------------------
+Raw: previous winner wins the next map 56.6 % of the time.
+Pooled logit (Elo, side):              b = +0.199 (model se 0.012; team-clustered se 0.016; z_team +12.65)   [54.9 %]   n = 31,943 transitions
+Ordering test S (sides fixed)      : lambda = -0.051 (model se 0.019; team-clustered se 0.021; z_team -2.44)   [48.7 %]   n = 8,097 series
+Ordering test C (history-free)    : lambda = +0.007 (model se 0.023; team-clustered se 0.024; z_team +0.28)   [50.2 %]   n = 6,373 series
+ORDERING TEST J (primary)         : lambda = -0.028 (model se 0.020; team-clustered se 0.022; z_team -1.29)   [49.3 %]   n = 8,097 series
+   J: 95 % CI (team) [-0.071, +0.015]; profile-likelihood (model) [-0.067, +0.010]; p (team) 0.197; p (model, LR) 0.153
+   J: repeats observed 6461 vs expected 6533.7; second-order side law (J2) -0.028 (model se 0.020; team-clustered se 0.022; z_team -1.29)
+RANDOM-EFFECTS DYNAMIC LOGIT (normal): b = -0.032 (model se 0.019; team-clustered se 0.021; z_team -1.55)   [49.2 %]   n = 17,944 series; sigma = 0.933 (0.035); LR(sigma=0) = 297.6
+   RE: 95 % CI (team) [-0.072, +0.009]; profile (model) [-0.069, +0.005]; p (team) 0.122
+   RE discrete mixing (K = 3 by BIC; more points do not raise the likelihood): b = -0.036 (0.018);  without the intercept: -0.025 (0.021) (intercept of the game-1 blue team +0.059 (0.015));  no Elo: -0.015 (0.019), sigma 1.15
+Standard errors (model / series sandwich / competition / team-dyadic):
+   naive: 0.0122 / 0.0128 / 0.0202 / 0.0157   (1,730 teams, 109 competitions)
+   J    : 0.0197 / 0.0201 / 0.0175 / 0.0218   (1,457 teams, 109 competitions)
+   RE   : 0.0187 / 0.0189 / 0.0164 / 0.0206   (1,730 teams, 109 competitions)
+Intervals, tests and bounds use the team-clustered errors (the dependence the design suggests; larger than
+the model-based errors for the primary estimates; valid under misspecification). Caveat: in small subsets the dyadic estimator can fall below the model se.
+Side-effect specification ladder (J team se; RE):
+   side effect by common                 ( 1): J -0.035 (0.021)   RE -0.042 (0.020)
+   side effect by era                    ( 4): J -0.029 (0.022)   RE -0.033 (0.021)   LR vs common p = 0.213 (J)
+   side effect by season                 ( 8): J -0.028 (0.022)   RE -0.032 (0.021)   LR vs common p = 0.458 (J)
+   side effect by season x tier          (16): J -0.025 (0.022)   RE -0.031 (model se 0.019)   LR vs common p = 0.001 (J)
+   side effect by league group           (12): J -0.032 (0.021)   RE -0.037 (model se 0.019)   LR vs common p = 0.000 (J)
+   side effect by season x league group  (55): J -0.023 (0.022)   RE -0.024 (model se 0.019)   LR vs common p = 0.000 (J)
+Model-free deciders (previous winner's win rate; side-balanced = mean of the blue and red rates; team se):
+   Bo3 at 1-1: n = 5,202; raw 48.0 %; on blue 53.5 % (n 2,047); on red 44.4 % (n 3,155); balanced 49.0 % (se 0.77 pp, z -1.35)
+   Bo5 at 2-2: n = 1,237; raw 47.9 %; on blue 49.8 % (n 500); on red 46.5 % (n 737); balanced 48.2 % (se 1.22 pp, z -1.50)
+One-sided bound on positive momentum (team-clustered, upper one-sided 95 % limit; in brackets percentage points above 50 %):
+   J                                            est -0.028   upper +0.0077 (+0.19 pp)   two-sided 95 % upper +0.0146 (+0.36 pp)
+   J, common side effect                        est -0.035   upper -0.0009 (-0.02 pp)   two-sided 95 % upper +0.0056 (+0.14 pp)
+   J, side effect by season x league group      est -0.023   upper +0.0134 (+0.33 pp)   two-sided 95 % upper +0.0203 (+0.51 pp)
+   J2                                           est -0.028   upper +0.0078 (+0.19 pp)   two-sided 95 % upper +0.0146 (+0.36 pp)
+   RE, base                                     est -0.032   upper +0.0020 (+0.05 pp)   two-sided 95 % upper +0.0085 (+0.21 pp)
+   RE, no intercept                             est -0.025   upper +0.0089 (+0.22 pp)   two-sided 95 % upper +0.0155 (+0.39 pp)
+   RE, common side                              est -0.042   upper -0.0084 (-0.21 pp)   two-sided 95 % upper -0.0019 (-0.05 pp)
+   largest across the 7 specifications: +0.0134 (+0.33 pp) one-sided, +0.0203 (+0.51 pp) two-sided; lowest 95 % lower limit -0.082 (47.9 %)
+   one percentage point (b = 0.040) rejected one-sided in every specification, largest p = 0.0022 (margin chosen after seeing the estimates). MDE (80 % power): 0.061 = 1.5 pp.
+
+3. HYPOTHESIS 2 - IDENTICAL DISTRIBUTION (does the win probability depend on position in the series?)
+----------------------------------------------------------------------------------------------------------------------
+Main model (RE dynamic logit): logit P = delta*Elo + beta*side + b*previous + gamma*Elo*(map-1) + kappa*state(Bo5: series point - facing elimination) + u
+   delta  = +2.693 (model se 0.068; team-clustered se 0.090; z_team +29.95)
+   b      = -0.018 (model se 0.019; team-clustered se 0.021; z_team -0.82)
+   gamma  = -0.153 (model se 0.046; team-clustered se 0.042; z_team -3.66)
+   kappa  = +0.019 (model se 0.037; team-clustered se 0.038; z_team +0.50)
+   sigma = 0.892
+   Wald tests (team-clustered | model): independence b=0: p = 0.4095 | 0.3682;  identical distribution gamma=kappa=0: p = 0.0012 | 0.0042;  i.i.d.: p = 0.0009 | 0.0032
+   Ordering test, same three tilts: momentum -0.027 (0.026); Elo x (map-1) -0.150 (0.060) (z -2.49); state (test only) z -0.58; joint LR p = 0.051
+   Ordering test, Elo x (map-1) alone: -0.161 (0.058) (z -2.76)
+   Elo coefficient by map: map 1 2.73, map 2 2.49, maps 3+ 2.44; equality p (team) = 0.0015
+   Implied favourite win probability: gap 100: map 1 64.0 %, map 3 62.5 %; gap 200: 76.2 % -> 73.6 %
+   gamma by era: 2019-21: -0.252 (0.083); 2022-24: -0.202 (0.066); 2025: -0.054 (0.115); 2026: +0.071 (0.128)
+   Bo5 state: raw win rate on series point 61.1 %, facing elimination 38.9 %; naive coefficient +0.286 (0.032); RE (Bo5 only) +0.016 (0.042)
+   Deciders: Elo x decider (with Elo x map) +0.216 (0.133); momentum at deciders minus elsewhere +0.005 (0.040); second lag +0.043 (0.030)
+VERDICT: independence is not rejected; identical distribution is rejected - the favourite's edge shrinks on later maps (concentrated before 2025); no series-point, elimination or decider effect.
+
+4. QUALITY INTERACTION (do the departures differ by rating gap, tier, format?)
+----------------------------------------------------------------------------------------------------------------------
+Main model with b, gamma, kappa linear in centred |Elo|/400, major, Bo5; Elo slope and log sigma linear in the same three:
+   b              -0.030 (model se 0.023; team-clustered se 0.025; z_team -1.22)
+   b_x_gap        -0.193 (model se 0.129; team-clustered se 0.146; z_team -1.33)
+   b_x_major      -0.012 (model se 0.044; team-clustered se 0.049; z_team -0.25)
+   b_x_bo5        -0.008 (model se 0.039; team-clustered se 0.044; z_team -0.18)
+   elo_x_m        -0.131 (model se 0.059; team-clustered se 0.055; z_team -2.38)
+   elom_x_major   +0.205 (model se 0.099; team-clustered se 0.096; z_team +2.13)
+   elom_x_bo5     +0.012 (model se 0.099; team-clustered se 0.092; z_team +0.13)
+   state          +0.075 (model se 0.049; team-clustered se 0.047; z_team +1.60)
+   state_x_gap    +0.624 (model se 0.261; team-clustered se 0.303; z_team +2.06)
+   state_x_major  +0.012 (model se 0.087; team-clustered se 0.089; z_team +0.13)
+   Wald homogeneity (7 interactions, team): chi2 = 14.2, p = 0.0480; momentum interactions p = 0.5965; position interactions p = 0.0442
+   log sigma: log_sigma -0.107 (0.053), ls_x_gap +0.204 (0.285), ls_x_major -0.262 (0.124), ls_x_bo5 -0.038 (0.098)
+   Ordering test: momentum x gap -0.246 (0.103), x major -0.014 (0.047), x Bo5 +0.009 (0.042); Elo x map x major +0.282 (0.134)
+   With ONE common sigma the model shows momentum x major = -0.086 (0.036): an artefact of sigma being smaller in the major tier (0.76 vs 0.99).
+   Subgroup fits (own nuisance parameters; estimate (team se)):       momentum J      momentum RE     Elo x (map-1)       state (Bo5)
+      |Elo| < 50     n =  6,901:  -0.012 (0.028)   -0.016 (0.028)   -0.016 (0.234)   -0.010 (0.055)
+      |Elo| 50-150   n =  7,620:  -0.029 (0.032)   -0.012 (0.030)   -0.128 (0.077)   -0.005 (0.055)
+      |Elo| >= 150   n =  3,423:  -0.080 (0.044)   -0.047 (0.049)   -0.207 (0.062)   +0.279 (0.130)
+      major          n =  5,170:  -0.041 (0.045)   -0.038 (0.047)   -0.028 (0.067)   +0.031 (0.075)
+      other          n = 12,774:  -0.025 (0.024)   -0.013 (0.024)   -0.232 (0.057)   +0.008 (0.044)
+      Bo3            n = 13,279:  -0.028 (0.032)   -0.017 (0.031)   -0.116 (0.063)   --
+      Bo5            n =  4,665:  -0.035 (0.027)   -0.025 (0.027)   -0.110 (0.061)   +0.036 (0.044)
+VERDICT: homogeneity is rejected at 5 %. Momentum x rating gap z -1.33 (RE), -2.40 (ordering test); fading edge x major tier z +2.13; rating slope x gap z -1.34.
+
+5. SIMULATION UNDER THE EMPIRICAL SIDE LAW
+----------------------------------------------------------------------------------------------------------------------
+Design: real skeleton; delta 2.60, beta 0.084 to 0.204 by side group, sigma 0.933; 1000 runs at b = 0, 500 at each other point.
+b = 0:   estimator   mean      sd      mean se   rejection rate
+         naive    +0.2278   0.0126   0.0123   n/a
+         C        +0.0222   0.0225   0.0229   15.8 % (mc se 1.2)
+         S        -0.0236   0.0193   0.0195   22.3 % (mc se 1.3)
+         J        -0.0007   0.0194   0.0198   5.0 % (mc se 0.7)
+         re       -0.0004   0.0186   0.0188   4.9 % (mc se 0.7)
+Recovery (mean estimate) and power (rejection of b = 0):  true b: naive / C / S / J / RE | J rejects / RE rejects
+   -0.100: +0.134 / -0.079 / -0.123 / -0.101 / -0.100 | 100 % / 100 %
+   -0.075: +0.157 / -0.053 / -0.098 / -0.076 / -0.075 | 98 % / 98 %
+   -0.050: +0.180 / -0.028 / -0.072 / -0.050 / -0.049 | 70 % / 74 %
+   -0.025: +0.205 / -0.002 / -0.048 / -0.025 / -0.025 | 24 % / 27 %
+   +0.000: +0.228 / +0.022 / -0.024 / -0.001 / -0.000 | 5 % / 5 %
+   +0.025: +0.251 / +0.047 / +0.001 / +0.024 / +0.024 | 24 % / 27 %
+   +0.050: +0.276 / +0.072 / +0.026 / +0.049 / +0.050 | 71 % / 74 %
+   +0.075: +0.299 / +0.099 / +0.052 / +0.075 / +0.075 | 96 % / 97 %
+   +0.100: +0.322 / +0.123 / +0.077 / +0.100 / +0.100 | 100 % / 100 %
+   +0.200: +0.417 / +0.223 / +0.175 / +0.199 / +0.199 | 100 % / 100 %
+Side law tilt (logit of 'loser plays blue' per 400 rating points): own +0.619, opponent +0.132 to 2025; own -0.012, opponent +0.068 in 2026.
+Ordering test under other side laws (J, team se): cells only (no ratings): -0.0268 (0.0215);  rating gap only: -0.0270 (0.0215);  ratings + team habit: -0.0287 (0.0214);  second order + ratings + team habit: -0.0279 (0.0212)
+Null calibration of the position tests (500 runs): gamma RE 4.4 %, gamma J 3.4 %, kappa RE 3.4 %, kappa J 5.6 %, joint i.i.d. Wald 4.6 %; naive state coefficient under the null +0.283.
+
+6. OUT-OF-SAMPLE PREDICTIVE CHECK (train <= 2024; test 2025-26, maps 2+)
+----------------------------------------------------------------------------------------------------------------------
+6,044 series, 10,488 maps.  log-loss / Brier / predicted P(previous winner wins)   [realised 58.2 %]
+   (i) static Elo                               0.64910 / 0.22890 / 53.0 %
+   (ii) naive momentum                          0.64354 / 0.22635 / 56.8 %
+   (iii) i.i.d. + updating                      0.63874 / 0.22414 / 57.3 %
+   (iv) updating + momentum                     0.63876 / 0.22414 / 56.9 %
+   (v) updating + momentum fixed at +0.10       0.63901 / 0.22430 / 59.4 %
+   (ii) naive momentum minus (i) static Elo                                     -5.57e-3 [-7.83, -3.30]
+   (iii) i.i.d. + updating minus (i) static Elo                                 -10.36e-3 [-13.60, -7.13]
+   (iii) i.i.d. + updating minus (ii) naive momentum                            -4.79e-3 [-6.46, -3.13]
+   (iv) updating + momentum minus (iii) i.i.d. + updating                       +0.01e-3 [-0.27, +0.30]
+   (iv) updating + momentum minus (ii) naive momentum                           -4.78e-3 [-6.58, -2.98]
+   (v) updating + momentum fixed at +0.10 minus (iii) i.i.d. + updating         +0.26e-3 [-0.89, +1.42]
+
+7. SENSITIVITY OF THE MAIN RESULT
+----------------------------------------------------------------------------------------------------------------------
+a. Format-certain subsample (competition-seasons with no 1-1 series; 14,598 series): J -0.029 (model se 0.021; team-clustered se 0.024; z_team -1.20); RE -0.031 (model se 0.020; team-clustered se 0.023; z_team -1.36). Team-clustered z of J there: -1.20.
+b. The primary J is not significant at 5 % with model-based errors (z -1.43, LR p 0.153) and not significant with team-clustered errors (z -1.29, p 0.197).
+c. Rating gap >= 150: RE -0.115 (model se 0.053; team-clustered se 0.040; z_team -2.89); J -0.080 (model se 0.057; team-clustered se 0.044; z_team -1.83). Here the team-clustered se is SMALLER than the model se; 22 subset estimates, most negative z_team -2.89 (Bonferroni p 0.084).
+d. Null rejection rates of the gamma test with model-based errors at nominal 5 % (500 runs): RE 4.4 %, ordering test 3.4 %.
+e. The side-effect specification moves the estimate between -0.042 and -0.023.
+None of these touches 'no positive momentum'; together they mean a small negative momentum (about one point against the previous winner) cannot be ruled in or out.
+
+8. IS STRENGTH CONSTANT WITHIN A SERIES, AND DOES THE 2026 CHOICE OF DRAFT POSITION MATTER?
+----------------------------------------------------------------------------------------------------------------------
+Momentum by subset (J; RE; estimate (team se)), then the fade gamma of the main model fitted on the subset:
+   fearless draft, 2025-26        n =  5,955: J -0.037 (0.041)   RE -0.010 (0.037)   gamma -0.008 (0.092)
+   no fearless draft, 2019-24     n = 10,664: J -0.035 (0.026)   RE -0.044 (0.025)   gamma -0.205 (0.050)
+   same five players throughout   n = 15,729: J -0.039 (0.024)   RE -0.037 (0.023)
+   without 2026                   n = 14,841: J -0.020 (0.023)   RE -0.028 (0.022)
+Lineups: a team changes its five players during the series in 2,077 of 17,944 series (11.6 %; 546 in the major tier); a player name is missing in 160.
+First pick in 2026 (known for 97.5 % of the games; blue holds it in 67 % of games 2+): RE with a first-pick term -0.041 (0.035), momentum -0.033 (0.021).
+Result two games back: RE +0.043 (0.030); ordering test, Bo5 +0.063 (0.035).
+Wald test of the two terms that depend on earlier results, b = kappa = 0 (team-clustered): p = 0.6200.
+
+Files: out/results.json (one section per stage); out/tables/*.tex, leagues.csv; out/exclusions.csv;
+out/sims.csv; out/fig/*.pdf; data/panel.parquet. Rerun: see README.md.

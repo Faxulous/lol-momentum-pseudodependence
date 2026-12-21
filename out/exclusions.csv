@@ -1,0 +1,10 @@
+step,series,games
+all reconstructed series (incl. single games),49681,83520
+dropped: game numbers missing or not running from 1,408,582
+dropped: single games (best-of-one),29694,29694
+dropped: impossible scoreline,3,13
+dropped: last map not won by the series winner,5,15
+dropped: more than 12 hours between consecutive games,8,25
+dropped: 1-1 (completed best-of-two),508,1016
+dropped: 2-0 and 2-1 in splits where 2-1 results do not outnumber 1-1 results,1111,2288
+sample: Bo3 and Bo5 series,17944,49887

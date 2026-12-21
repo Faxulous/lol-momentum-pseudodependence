@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+log/
+scratch/
+*.lock
+.public-snapshot
